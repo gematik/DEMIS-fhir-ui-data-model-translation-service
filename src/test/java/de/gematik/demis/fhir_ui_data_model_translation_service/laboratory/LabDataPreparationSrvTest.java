@@ -39,6 +39,9 @@ import de.gematik.demis.fhir_ui_data_model_translation_service.objects.TestObjec
 import de.gematik.demis.fhir_ui_data_model_translation_service.translation.DataLoaderSrv;
 import de.gematik.demis.fhir_ui_data_model_translation_service.utils.SnapshotFilesService;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +49,9 @@ import java.util.SequencedCollection;
 import java.util.Set;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -132,6 +138,88 @@ class LabDataPreparationSrvTest {
             false);
     labDataPreparationSrv.initializeData();
     assertThat(labDataPreparationSrv.getLaboratoryDataMap()).isEmpty();
+  }
+
+  @ParameterizedTest(name = "Capitalized category names: {0}")
+  @ValueSource(booleans = {false, true})
+  @DisplayName("Laboratory data is loaded regardless of filename category capitalization")
+  void shouldLoadLaboratoryDataRegardlessOfFilenameCase(
+      boolean capitalized, @TempDir Path directory) throws IOException {
+    // preparation
+    ValueSetFileCategorizer categorizer = prepareCategorizedValueSets(directory, capitalized);
+    when(snapshotFilesServiceMock.getMethods())
+        .thenReturn(categorizer.getFilesForCategory("method"));
+    when(snapshotFilesServiceMock.getMaterials())
+        .thenReturn(categorizer.getFilesForCategory("material"));
+    when(snapshotFilesServiceMock.getAnswerSets())
+        .thenReturn(categorizer.getFilesForCategory("answerSet"));
+    when(snapshotFilesServiceMock.getSubstances())
+        .thenReturn(categorizer.getFilesForCategory("substance"));
+    when(snapshotFilesServiceMock.getResistances())
+        .thenReturn(categorizer.getFilesForCategory("resistance"));
+    when(snapshotFilesServiceMock.getResistanceGenes())
+        .thenReturn(categorizer.getFilesForCategory("resistanceGene"));
+    when(pathogenNotificationCategoryListMock.getPathogenNotificationCategories())
+        .thenReturn(
+            Map.of(
+                PathogenNotificationCategory.P_7_1,
+                List.of(TestObjects.notificationCategoryCodeDisplay().invp())));
+    LabDataPreparationSrv service =
+        new LabDataPreparationSrv(
+            FhirContext.forR4Cached(),
+            snapshotFilesServiceMock,
+            pathogenNotificationCategoryListMock,
+            dataLoaderSrvMock,
+            false,
+            false);
+
+    // execution
+    service.initializeData();
+
+    // assertion
+    assertThat(service.getLaboratoryDataMap()).containsOnlyKeys("invp");
+    LabNotificationData data = service.getLaboratoryDataMap().get("invp");
+    assertThat(data.methods()).hasSize(1);
+    assertThat(data.materials()).hasSize(1);
+    assertThat(data.answerSet()).hasSize(1);
+    assertThat(data.substances()).hasSize(1);
+    assertThat(data.resistances()).hasSize(1);
+    assertThat(data.resistanceGenes()).hasSize(1);
+  }
+
+  private static ValueSetFileCategorizer prepareCategorizedValueSets(
+      Path directory, boolean capitalized) throws IOException {
+    ValueSetFileCategorizer categorizer = new ValueSetFileCategorizer();
+    for (String category :
+        List.of("method", "material", "answerSet", "substance", "resistance", "resistanceGene")) {
+      String name =
+          capitalized
+              ? Character.toUpperCase(category.charAt(0)) + category.substring(1)
+              : category;
+      Path file = directory.resolve("ValueSet-" + name + "INVP.json");
+      Files.writeString(
+          file,
+          """
+          {
+            "resourceType": "ValueSet",
+            "compose": {
+              "include": [{
+                "system": "http://snomed.info/sct",
+                "concept": [{
+                  "code": "test-code",
+                  "display": "Test concept",
+                  "extension": [{
+                    "url": "http://hl7.org/fhir/StructureDefinition/valueset-conceptOrder",
+                    "valueInteger": 1
+                  }]
+                }]
+              }]
+            }
+          }
+          """);
+      categorizer.categorizeFile(file.toFile());
+    }
+    return categorizer;
   }
 
   @Nested

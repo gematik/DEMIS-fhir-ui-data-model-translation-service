@@ -60,16 +60,18 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class LabDataPreparationSrv {
 
-  private static final Pattern METHOD_PATTERN = Pattern.compile("ValueSet-method(.{4})\\.json");
-  private static final Pattern MATERIAL_PATTERN = Pattern.compile("ValueSet-material(.{4})\\.json");
+  private static final Pattern METHOD_PATTERN =
+      Pattern.compile("ValueSet-method(.{4})\\.json", Pattern.CASE_INSENSITIVE);
+  private static final Pattern MATERIAL_PATTERN =
+      Pattern.compile("ValueSet-material(.{4})\\.json", Pattern.CASE_INSENSITIVE);
   private static final Pattern ANSWER_SET_PATTERN =
-      Pattern.compile("ValueSet-answerSet(.{4})\\.json");
+      Pattern.compile("ValueSet-answerSet(.{4})\\.json", Pattern.CASE_INSENSITIVE);
   private static final Pattern SUBSTANCE_PATTERN =
-      Pattern.compile("ValueSet-substance(.{4})\\.json");
+      Pattern.compile("ValueSet-substance(.{4})\\.json", Pattern.CASE_INSENSITIVE);
   private static final Pattern RESISTANCE_PATTERN =
-      Pattern.compile("ValueSet-resistance(.{4})\\.json");
+      Pattern.compile("ValueSet-resistance(.{4})\\.json", Pattern.CASE_INSENSITIVE);
   private static final Pattern RESISTANCEGENE_PATTERN =
-      Pattern.compile("ValueSet-resistanceGene(.{4})\\.json");
+      Pattern.compile("ValueSet-resistanceGene(.{4})\\.json", Pattern.CASE_INSENSITIVE);
 
   private static final String SNOMED_URL = "http://snomed.info/sct";
   private static final String LOINC_URL = "http://loinc.org";

@@ -34,6 +34,7 @@ All URIs are relative to *http://localhost*
  - [CodeDisplay](./Models/CodeDisplay.md)
  - [Designation](./Models/Designation.md)
  - [EnableWhen](./Models/EnableWhen.md)
+ - [FieldArray](./Models/FieldArray.md)
  - [FieldGroup](./Models/FieldGroup.md)
  - [FormlyFieldConfigs](./Models/FormlyFieldConfigs.md)
  - [ImportSpec](./Models/ImportSpec.md)

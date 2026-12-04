@@ -5,7 +5,7 @@
 |------------ | ------------- | ------------- | -------------|
 | **className** | **String** |  | [optional] [default to null] |
 | **defaultValue** | [**oas_any_type_not_mapped**](.md) |  | [optional] [default to null] |
-| **fieldArray** | [**oas_any_type_not_mapped**](.md) |  | [optional] [default to null] |
+| **fieldArray** | [**FieldArray**](FieldArray.md) |  | [optional] [default to null] |
 | **fieldGroup** | [**List**](FieldGroup.md) |  | [optional] [default to null] |
 | **fieldGroupClassName** | **String** |  | [optional] [default to null] |
 | **key** | **String** |  | [optional] [default to null] |

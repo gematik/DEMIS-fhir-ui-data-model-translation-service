@@ -2,6 +2,12 @@
  
 # FHIR-UI-Data-Model-Translation-Service Release Notes
 
+## Release 2.8.3
+- made laboratory ValueSet loading insensitive to case of filenames
+- upgraded base image to gematik1/demis-fhir-package-initializer:1.3.2
+- upgraded spring parent to 4.1.16
+- Updated minor/patch versions of dependencies
+
 ## Release 2.8.2
 - Updated minor/patch versions of dependencies
 - added optional CodeSystem post-processing during FHIR resource loading (controlled by
