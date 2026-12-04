@@ -37,7 +37,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Utility class for categorizing files into predefined categories based on their filenames. The
- * categorization is performed using regular expressions that match specific patterns.
+ * categorization is performed using case-insensitive regular expressions that match specific
+ * patterns.
  */
 @Slf4j
 public class ValueSetFileCategorizer {
@@ -56,7 +57,7 @@ public class ValueSetFileCategorizer {
      * @param regex The regex pattern used to match filenames for this category.
      */
     public FileCategory(String regex) {
-      this.pattern = Pattern.compile(regex);
+      this.pattern = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
       this.files = new ArrayList<>();
     }
 
