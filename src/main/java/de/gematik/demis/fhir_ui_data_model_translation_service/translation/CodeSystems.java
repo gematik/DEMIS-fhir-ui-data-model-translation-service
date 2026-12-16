@@ -38,7 +38,19 @@ import de.gematik.demis.fhir_ui_data_model_translation_service.model.Designation
 import de.gematik.demis.fhir_ui_data_model_translation_service.model.Use;
 import java.io.File;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.Getter;
@@ -55,17 +67,15 @@ class CodeSystems {
   private final FhirContext fhirContext;
   private final List<String> excludedCodeSystems;
   private final FeatureFlags featureFlags;
-  private final CodeSystemConsolidator codeSystemConsolidator = new CodeSystemConsolidator();
 
   /**
-   * map that contains pairs of supplemented code systems and supplement code system. the key is the
-   * code systems that gets the supplement. the value is the code system that supplements the key
-   * code system
+   * Maps each supplemented CodeSystem key to the keys of its supplement CodeSystems. Supplements
+   * provide additional designations for the CodeSystem they supplement.
    */
-  private final Map<String, String> codeSystemToSupplement = new HashMap<>();
+  private final Map<String, SortedSet<String>> codeSystemToSupplement = new HashMap<>();
 
+  @Getter private final Map<String, String> codeSystemVersions = new ConcurrentHashMap<>();
   @Getter private Map<String, Map<String, CodeDisplay>> codeSystemData = new ConcurrentHashMap<>();
-  @Getter private Map<String, String> codeSystemVersions = new ConcurrentHashMap<>();
 
   private static Map<String, CodeDisplay> sortCodeSystemEntries(
       Map<String, CodeDisplay> keyToCodeDisplayMap) {
@@ -78,7 +88,7 @@ class CodeSystems {
             Collectors.toMap(
                 Map.Entry::getKey,
                 Map.Entry::getValue,
-                (oldValue, newValue) -> oldValue,
+                (oldValue, _) -> oldValue,
                 LinkedHashMap::new));
   }
 
@@ -107,20 +117,22 @@ class CodeSystems {
   }
 
   void addCodeSystem(String system, CodeDisplayMapWithVersion codeDisplays) {
-    Map<String, CodeDisplay> codeSystem = codeDisplays.codeDisplayMap();
+    final Map<String, CodeDisplay> codeSystem = codeDisplays.codeDisplayMap();
     codeSystemData.put(system, codeSystem);
     codeSystemData.put(system + "|" + codeDisplays.version(), codeSystem);
     sortCodeSystemData();
 
     // check for supplements for new CodeSystem
-    String supplementKey = codeSystemToSupplement.get(system);
-    if (supplementKey == null) {
-      supplementKey = codeSystemToSupplement.get(system + "|" + codeDisplays.version());
-    }
-
-    if (supplementKey != null) {
-      Map<String, CodeDisplay> supplement = codeSystemData.get(supplementKey);
-
+    final SortedSet<String> supplementKeys = new TreeSet<>();
+    supplementKeys.addAll(
+        Objects.requireNonNullElseGet(
+            this.codeSystemToSupplement.get(system), Collections::emptySortedSet));
+    supplementKeys.addAll(
+        Objects.requireNonNullElseGet(
+            this.codeSystemToSupplement.get(system + "|" + codeDisplays.version()),
+            Collections::emptySortedSet));
+    for (String supplementKey : supplementKeys) {
+      final Map<String, CodeDisplay> supplement = codeSystemData.get(supplementKey);
       processSupplementEntriesAndAddToSupplementedCodeSystem(
           system, supplement, codeSystem, supplementKey);
     }
@@ -154,13 +166,7 @@ class CodeSystems {
    * @throws IOException if reading/parsing files fails
    */
   CodeSystems build() throws IOException {
-    List<CodeSystem> parsedCodeSystems = parseUsableCodeSystems();
-    List<CodeSystem> codeSystems =
-        featureFlags.isFhirPackagePostProcessing()
-            ? codeSystemConsolidator.consolidateByUrlAndVersion(parsedCodeSystems)
-            : parsedCodeSystems;
-
-    for (CodeSystem codeSystem : codeSystems) {
+    for (CodeSystem codeSystem : parseUsableCodeSystems()) {
       // get data and map to CodeDisplay
       final String systemUrl = codeSystem.getUrl();
       final String version = codeSystem.getVersion();
@@ -176,10 +182,10 @@ class CodeSystems {
         extractCodesRecursive(keyToCodeDisplayMap, concept, systemUrl, version, fileNameKey, null);
       }
 
-      // add supplementsystem if marked as supplement
+      // add supplementSystem if marked as supplement
       addSupplementSystemIfMarkedAsSupp(codeSystem, fileNameKey);
 
-      // sort code displays for conceptorder
+      // sort code displays for concept-order
       Map<String, CodeDisplay> sorted = sortCodeSystemEntries(keyToCodeDisplayMap);
       codeSystemData.put(fileNameKey, sorted);
 
@@ -262,20 +268,20 @@ class CodeSystems {
                 Collectors.toMap(
                     Map.Entry::getKey,
                     Map.Entry::getValue,
-                    (oldValue, newValue) -> oldValue,
+                    (oldValue, _) -> oldValue,
                     LinkedHashMap::new));
   }
 
   private void addSupplementData() {
-    for (Map.Entry<String, String> entry : codeSystemToSupplement.entrySet()) {
-      String supplementedKey = entry.getKey();
-      String supplementKey = entry.getValue();
-
-      Map<String, CodeDisplay> codeDisplayMapToBeSupplemented = codeSystemData.get(supplementedKey);
-      Map<String, CodeDisplay> supplement = codeSystemData.get(supplementKey);
-
-      processSupplementEntriesAndAddToSupplementedCodeSystem(
-          supplementedKey, supplement, codeDisplayMapToBeSupplemented, supplementKey);
+    for (Map.Entry<String, SortedSet<String>> entry : this.codeSystemToSupplement.entrySet()) {
+      final String supplementedKey = entry.getKey();
+      for (String supplementKey : entry.getValue()) {
+        final Map<String, CodeDisplay> codeDisplayMapToBeSupplemented =
+            codeSystemData.get(supplementedKey);
+        final Map<String, CodeDisplay> supplement = codeSystemData.get(supplementKey);
+        processSupplementEntriesAndAddToSupplementedCodeSystem(
+            supplementedKey, supplement, codeDisplayMapToBeSupplemented, supplementKey);
+      }
     }
   }
 
@@ -342,8 +348,11 @@ class CodeSystems {
    * @param fileNameKey the file name key of the code system
    */
   private void addSupplementSystemIfMarkedAsSupp(CodeSystem metadataResource, String fileNameKey) {
-    if (metadataResource.getSupplements() != null) {
-      codeSystemToSupplement.put(metadataResource.getSupplements(), fileNameKey);
+    final String supplementedSystemUrl = metadataResource.getSupplements();
+    if (supplementedSystemUrl != null) {
+      this.codeSystemToSupplement
+          .computeIfAbsent(supplementedSystemUrl, _ -> new TreeSet<>())
+          .add(fileNameKey);
     }
   }
 }

@@ -39,5 +39,4 @@ public class FeatureFlags {
   boolean addCodeDisplayVersion;
   boolean withoutDateFields73;
   boolean diseaseIndent;
-  boolean fhirPackagePostProcessing;
 }
